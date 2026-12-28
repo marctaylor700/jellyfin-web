@@ -7,6 +7,7 @@ import { EventType } from 'constants/eventType';
 import { ItemAction } from 'constants/itemAction';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import Events from 'utils/events';
+import { excludeFoldersFromQueue } from 'utils/playQueue';
 
 import { playbackManager } from './playback/playbackmanager';
 import inputManager from '../scripts/inputManager';
@@ -47,10 +48,9 @@ function playAllFromHere(card, serverId, queue) {
                     items: result.Items
                 });
             } else {
-                return playbackManager.play({
-                    items: result.Items,
-                    startIndex: startIndex
-                });
+                return playbackManager.play(
+                    excludeFoldersFromQueue(result.Items, startIndex, item => item.IsFolder)
+                );
             }
         });
     }
@@ -65,10 +65,16 @@ function playAllFromHere(card, serverId, queue) {
             serverId: serverId
         });
     } else {
+        const selection = excludeFoldersFromQueue(
+            Array.from(cards),
+            startIndex,
+            item => item.getAttribute('data-isfolder') === 'true'
+        );
+
         return playbackManager.play({
-            ids: ids,
+            ids: selection.items.map(item => item.getAttribute('data-id')),
             serverId: serverId,
-            startIndex: startIndex
+            startIndex: selection.startIndex
         });
     }
 }
