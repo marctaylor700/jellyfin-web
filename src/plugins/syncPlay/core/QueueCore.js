@@ -15,6 +15,8 @@ class QueueCore {
         this.manager = null;
         this.lastPlayQueueUpdate = null;
         this.playlist = [];
+        this.requestedPlayOptions = null;
+        this.localPlayOptions = null;
     }
 
     /**
@@ -23,6 +25,28 @@ class QueueCore {
      */
     init(syncPlayManager) {
         this.manager = syncPlayManager;
+    }
+
+    /**
+     * Remembers the version and tracks selected by the user when requesting a new group playlist.
+     * The server only shares item identifiers with the group, so these are applied when local playback starts.
+     * @param {string|undefined} itemId The identifier of the item the selection belongs to.
+     * @param {import('@/types/playOptions').PlayOptions} options The play options.
+     */
+    setRequestedPlayOptions(itemId, { mediaSourceId, audioStreamIndex, subtitleStreamIndex }) {
+        this.requestedPlayOptions = {
+            itemId,
+            options: { mediaSourceId, audioStreamIndex, subtitleStreamIndex }
+        };
+    }
+
+    /**
+     * Gets the version and tracks selected by the user for the current playing item.
+     * @returns {Object} The play options, empty if the user made no selection for the item.
+     */
+    getLocalPlayOptions() {
+        const itemId = this.getPlaylistAsItemIds()[this.getCurrentPlaylistIndex()];
+        return itemId && this.localPlayOptions?.itemId === itemId ? this.localPlayOptions.options : {};
     }
 
     /**
@@ -58,6 +82,10 @@ class QueueCore {
 
             switch (newPlayQueue.Reason) {
                 case 'NewPlaylist': {
+                    // A selection is only valid for the playlist it was requested with.
+                    this.localPlayOptions = this.requestedPlayOptions;
+                    this.requestedPlayOptions = null;
+
                     if (!this.manager.isFollowingGroupPlayback()) {
                         this.manager.followGroupPlayback(apiClient).then(() => {
                             this.startPlayback(apiClient);
@@ -231,6 +259,7 @@ class QueueCore {
 
         const playerWrapper = this.manager.getPlayerWrapper();
         playerWrapper.localPlay({
+            ...this.getLocalPlayOptions(),
             ids: this.getPlaylistAsItemIds(),
             startPositionTicks: startPositionTicks,
             startIndex: this.getCurrentPlaylistIndex(),

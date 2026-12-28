@@ -152,7 +152,8 @@ function mergePlaybackQueries(
  * genres into their contents, or by adding the following episodes when next episode autoplay is enabled.
  * @param apiClient The legacy ApiClient for the server.
  * @param items The requested items. They are sorted in place to match the order of `options.ids`.
- * @param options The play/queue options. `startIndex` is updated for photo playback.
+ * @param options The play/queue options. `startIndex` is updated for photo playback and `mediaSourceId` for alternate
+ * versions of episodes.
  * @returns A promise that resolves to the items to play.
  */
 // eslint-disable-next-line sonarjs/cognitive-complexity
@@ -253,11 +254,13 @@ export function translateItemsForPlayback(
                     return;
                 }
 
+                const hasVersions = (firstItem.MediaSources?.length ?? 0) > 1;
+
                 apiClient.getEpisodes(firstItem.SeriesId, {
                     IsVirtualUnaired: false,
                     IsMissing: false,
                     UserId: apiClient.getCurrentUserId(),
-                    Fields: ['Chapters', 'Trickplay']
+                    Fields: ['Chapters', 'Trickplay', ...(hasVersions ? ['MediaSources'] : [])]
                 }).then(function (episodesResult) {
                     let foundItem = false;
                     episodesResult.Items = episodesResult.Items!.filter(function (e) {
@@ -266,6 +269,13 @@ export function translateItemsForPlayback(
                         }
                         if (e.Id === firstItem.Id) {
                             foundItem = true;
+                            return true;
+                        }
+                        // An alternate version is not part of the episode listing, so queue its primary
+                        // episode instead and keep the requested version as the selected media source.
+                        if (e.MediaSources?.some(source => source.Id === firstItem.Id)) {
+                            foundItem = true;
+                            options.mediaSourceId ||= firstItem.Id;
                             return true;
                         }
 

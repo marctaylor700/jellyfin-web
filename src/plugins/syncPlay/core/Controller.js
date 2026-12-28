@@ -71,9 +71,13 @@ class Controller {
         const apiClient = this.manager.getApiClient();
         const sendPlayRequest = (items) => {
             const queue = items.map(item => item.Id);
+            const startIndex = options.startIndex ? options.startIndex : 0;
+
+            this.manager.getQueueCore().setRequestedPlayOptions(queue[startIndex], options);
+
             return apiClient.requestSyncPlaySetNewQueue({
                 PlayingQueue: queue,
-                PlayingItemPosition: options.startIndex ? options.startIndex : 0,
+                PlayingItemPosition: startIndex,
                 StartPositionTicks: options.startPositionTicks ? options.startPositionTicks : 0
             });
         };
